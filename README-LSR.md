@@ -2,8 +2,7 @@
 
 基于开源项目 **esp32-keymapper**（GPL-3.0）改的 LSR 主题版本：把键盘鼠标的操作转成手机屏幕上的触摸，用于**离线单机手游**。手机不需要 root。
 
-- 原项目：https://github.com/Gzzsfs/esp32-keymapper
-- 许可证：GPL-3.0（见 `LICENSE`），原作者署名保留在 `Update.java` / `app.h` 的 NOTICE 里
+- 原项目：esp32-keymapper（作者 Gzzsfs），许可证 GPL-3.0（见 `LICENSE`），原作者署名保留在 `Update.java` / `app.h` 的 NOTICE 里
 - LSR 版起步于主题化改名（改名、包名、图标、关闭自动更新），此后已独立演进：
   视角自愈重按、滑动键 A/B 双轨迹、经典档手势模型等均为 LSR 独有或先行实现，
   同时持续挑选合并上游修复（见下文「与上游的功能差异」）
@@ -88,11 +87,10 @@ SHA-1    10:8D:F6:CE:7B:E5:B0:1E:22:A5:65:EB:C0:2A:1A:5E:FA:57:02:53
 
 密钥和口令一起备份，至少两个地方（电脑 + 网盘）。丢了以后只能卸载重装，每次升级都要清数据。
 
-## 没有改的部分（重要）
+## 固件编译说明
 
-- **ESP32 固件没有重编**（本机没有 ESP-IDF 工具链），S3-B 里跑的还是原版固件。
-  之前说的「映射落点随机」本来就在固件里：`common/mapper/profile.h` 的 `PROFILE_RADIUS_DEFAULT 5`，
-  要改半径就得自己用 ESP-IDF 5.5.1 编译 `touch-side` 再刷进去，APP 不用动。
+- LSR 固件由本仓库自行编译（ESP-IDF 5.5.1，`./idf.sh touch-side build` ＋ `tools/make-firmware.sh`），APK 内嵌同批 `.bin`，哈希一致。
+- 「映射落点随机」在 `common/mapper/profile.h` 的 `PROFILE_RADIUS_DEFAULT 5`；改半径重编固件再刷即可，APP 不用动。
 
 ## 接线与烧录教学（保姆级）
 
@@ -102,21 +100,21 @@ SHA-1    10:8D:F6:CE:7B:E5:B0:1E:22:A5:65:EB:C0:2A:1A:5E:FA:57:02:53
 
 | 东西 | 规格 | 数量 |
 |---|---|---|
-| 开发板 | 黑色 **YD-ESP32-S3**（ESP32-S3-DevKitC-1 相容，N8R8 或 N16R8 都行） | 2 块（单板方案 1 块） |
-| 杜邦线 | 母对母/公对母皆可，够两段 | 2 根 |
+| 开发板 | 黑色 **YD-ESP32-S3**（ESP32-S3-DevKitC-1 相容，N8R8 或 N16R8 都行） | 1 块（LSR 单板方案） |
+| USB 数据线 | 能传数据的 Type-C 线 | 2 根（手机、电脑各一） |
+| 杜邦线 | 仅上游双板硬件参考需要 | 2 根（LSR 方案不用） |
 
-### 方案一：双板（不需要电脑）
+### 方案一：双板（上游原版硬件方案，LSR 不提供 S3-A 固件）
 
 ```
 键盘鼠标 ──USB──> S3-A（读键，UART）──GPIO17→GPIO18 / GND→GND──> S3-B ──USB──> 手机
 ```
 
-- S3-A：插键盘鼠标，读操作，UART 送给 S3-B
-- S3-B：以 USB 触摸屏身份插手机，把操作变成触摸
+- 仅作硬件参考：LSR 只维护「单板 + 电脑」链路，输入板（S3-A）固件不在本仓库交付范围
 - 接线就两根：**A 的 GPIO17 → B 的 GPIO18**，**GND → GND**
 - A 板背面 USB-OTG 焊盘要短接（短接后 A 的 USB 口对外输出 5V，**不能接电脑或充电器**）
 
-### 方案二：单板 + 电脑（只用 S3-B）
+### 方案二：单板 + 电脑（LSR 方案，只用 S3-B）
 
 ```
 键盘鼠标 ──USB──> Windows（LSR-PC.exe）──USB 线（S3-B 的 COM 口）──> S3-B ──USB──> 手机
