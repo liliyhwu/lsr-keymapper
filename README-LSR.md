@@ -94,16 +94,43 @@ SHA-1    10:8D:F6:CE:7B:E5:B0:1E:22:A5:65:EB:C0:2A:1A:5E:FA:57:02:53
   之前说的「映射落点随机」本来就在固件里：`common/mapper/profile.h` 的 `PROFILE_RADIUS_DEFAULT 5`，
   要改半径就得自己用 ESP-IDF 5.5.1 编译 `touch-side` 再刷进去，APP 不用动。
 
-## 硬件怎么接
+## 接线与烧录教学（保姆级）
 
-**方案一：双板（不需要电脑）**
+原作者的图文教程（简体中文，含每一步照片），首次上手照着做最省事：
+
+- **双板、无需电脑（S3-A + S3-B）**：https://chenhaoyue.top/archives/esp32-keymapper-guide
+- **单板 + Windows 电脑（只用 S3-B）**：https://chenhaoyue.top/archives/esp32-keymapper-single-pc
+- **网页烧录（免安装，Chrome/Edge 打开即用）**：https://chenhaoyue.top/flasher/
+- **APP 下载（网盘）**：https://pan.quark.cn/s/b3d2d6064de1?pwd=aEvR　提取码 `aEvR`
+
+> 本仓库发布的 LSR 版 APK 与固件在 Releases（`lsr-app-<versionCode>.apk` + `update.signed`），已经装过 LSR 的手机走应用内更新即可，不必用网盘版本；网盘那份是原作者的通用包。
+
+### 要买什么
+
+| 东西 | 规格 | 数量 |
+|---|---|---|
+| 开发板 | 黑色 **YD-ESP32-S3**（ESP32-S3-DevKitC-1 相容，N8R8 或 N16R8 都行） | 2 块（单板方案 1 块） |
+| 杜邦线 | 母对母/公对母皆可，够两段 | 2 根 |
+
+### 方案一：双板（不需要电脑）
+
+```
+键盘鼠标 ──USB──> S3-A（读键，UART）──GPIO17→GPIO18 / GND→GND──> S3-B ──USB──> 手机
+```
+
 - S3-A：插键盘鼠标，读操作，UART 送给 S3-B
 - S3-B：以 USB 触摸屏身份插手机，把操作变成触摸
-- 接线：A 的 GPIO17 → B 的 GPIO18，GND → GND；A 板背面 USB-OTG 焊盘要短接（短接后 A 的 USB 口对外输出 5V，**不能接电脑或充电器**）
+- 接线就两根：**A 的 GPIO17 → B 的 GPIO18**，**GND → GND**
+- A 板背面 USB-OTG 焊盘要短接（短接后 A 的 USB 口对外输出 5V，**不能接电脑或充电器**）
 
-**方案二：单板 + 电脑**
-- 键盘鼠标插 Windows，`LSR-PC.exe` 通过 USB 线（S3-B 的 COM 口）发指令
-- S3-B 插手机，转成触摸
+### 方案二：单板 + 电脑（只用 S3-B）
+
+```
+键盘鼠标 ──USB──> Windows（LSR-PC.exe）──USB 线（S3-B 的 COM 口）──> S3-B ──USB──> 手机
+```
+
+- 键盘鼠标插 Windows 电脑，`LSR-PC.exe` 通过 USB 线（S3-B 的 COM 口）发指令
+- S3-B 插手机，转成触摸；不用焊接、不用杜邦线
 
 ## 使用步骤
 
