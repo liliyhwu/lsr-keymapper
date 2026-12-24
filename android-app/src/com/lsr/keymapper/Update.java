@@ -37,7 +37,7 @@ final class Update {
     // LSR 自己的更新通道：GitHub Releases。发布时把 APK 与 update.signed 作为同一个 Release 的附件，
     // latest/download 固定指向最新正式版（不能发草稿/预发布，否则这个地址拿不到）。
     // 发布脚本 tools/lsr_release.py 与 README-LSR.md「应用内更新」有完整步骤。
-    static final String GH_REPO = "CHANGE_ME/lsr-keymapper";   // 改成你的 GitHub「用户名/仓库名」
+    static final String GH_REPO = "liliyhwu/lsr-keymapper";   // GitHub「用户名/仓库名」，改这里就换托管位置
     static final String BASE = "https://github.com/" + GH_REPO + "/releases/latest/download/";
     private static final String LIST = "update.signed";
     static final String NOTICE = "本软件为闲鱼（七九之间）独家修改使用，基于 GPL-3.0 原始码。";
