@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 电竞风固定深色：APP 不跟随系统浅色，冷启动窗口和系统对话框也用深色，避免白闪 -->
+    <color name="sky">#0A0B0C</color>
+    <color name="bg">#050607</color>
+    <color name="accent">#A3FF12</color>
+    <color name="alert">#14161A</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:alertDialogTheme">@style/Alert</item>
+        <!-- 玻璃的投影：深浅由 GlassView 用阴影颜色的透明度控制（卡片 58%、浮层 50%），这里放到最大 -->
+        <item name="android:spotShadowAlpha">1.0</item>
+        <item name="android:ambientShadowAlpha">0.2</item>
+    </style>
+    <!-- 轮盘手势采样页：全屏幕、深色，整页自己画 -->
+    <style name="Hand" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:alertDialogTheme">@style/Alert</item>
+        <item name="android:spotShadowAlpha">1.0</item>
+        <item name="android:ambientShadowAlpha">0.2</item>
+    </style>
+    <style name="Alert" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@drawable/alert_bg</item>
+        <item name="android:windowAnimationStyle">@style/AlertMotion</item>
+        <item name="android:backgroundDimAmount">0.35</item>
+    </style>
+    <style name="AlertMotion">
+        <item name="android:windowEnterAnimation">@anim/alert_in</item>
+        <item name="android:windowExitAnimation">@anim/alert_out</item>
+    </style>
+</resources>
