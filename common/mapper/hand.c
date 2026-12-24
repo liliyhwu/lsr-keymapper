@@ -2,7 +2,7 @@
 
 static uint16_t u16(const uint8_t *p) { return p[0] | p[1] << 8; }
 
-// s[from..to) 的時間中位數（偶數條取中間兩條的平均）
+// s[from..to) 的時間中位數（偶數條取中間兩條的平均）。插入排序 O(n²)，n ≤ HAND_MAX(64) 且只在解析時跑一次，夠用
 static uint16_t median_ms(const hand_t *h, int from, int to)
 {
     uint16_t v[HAND_MAX];

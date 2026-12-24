@@ -767,7 +767,7 @@ int main(void)
     // 背包鍵：第一下點「打開」的位置，第二下點「關閉」的位置，輪流；按住按鍵也只點一下
     {
         profile_t B = P;
-        B.nodes[B.node_count++] = (profile_node_t){NODE_BAG, 0x2B, F(.3), F(.3), F(.7), F(.2), 0, 0, 0, 0};
+        B.nodes[B.node_count++] = (profile_node_t){NODE_BAG, 0x2B, F(.3), F(.3), F(.7), F(.2), 0, 0, 0, 0, 0, 0, 0, 0, 0};
         const int bi = B.node_count - 1;
         profile_t keep = P; P = B; reset();
         #define AT(t, X, Y) (fabsf((t).x - (X)) < .006f && fabsf((t).y - (Y)) < .006f)
@@ -859,7 +859,7 @@ int main(void)
     reset(); M.cursor_system = false;
 
     // 多功能鍵：短按 = 點擊；長按後鼠標拖動同一根手指（不超過半徑），視角暫停，放開時抬起
-    P.nodes[5] = (profile_node_t){NODE_MENU, 0x15, F(.6), F(.5), F(.1), 512, 0, 0, 0, 0};   // 半徑 = 10% 螢幕高 = 108 px，靈敏度 2
+    P.nodes[5] = (profile_node_t){NODE_MENU, 0x15, F(.6), F(.5), F(.1), 512, 0, 0, 0, 0, 0, 0, 0, 0, 0};   // 半徑 = 10% 螢幕高 = 108 px，靈敏度 2
     P.node_count = 6; reset();
     S.keys[0] = 0x15; step(1); assert(downs() == 1);
     int ms_slot = -1; for (int i = 2; i < MAPPER_SLOTS; i++) if (M.touch[i].down) ms_slot = i;
@@ -882,7 +882,7 @@ int main(void)
     P.node_count = 5; S.x = S.y = 0; reset();
 
     // 觸發方式（版本 3）：第 6 個按鍵 R，統計它的手指按下次數、最短按住和最短抬起時間
-    P.nodes[5] = (profile_node_t){NODE_HOLD, 0x15, F(.6), F(.5), 0, 0, 0, 0, 0, 0};
+    P.nodes[5] = (profile_node_t){NODE_HOLD, 0x15, F(.6), F(.5), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     P.node_count = 6;
     {
         struct { uint8_t flags; uint16_t hold, rep; int press_ms, want_lo, want_hi; } cases[] = {
@@ -923,11 +923,11 @@ int main(void)
             if (cases[c].flags & NF_TAP_RELEASE) assert(first == cases[c].press_ms);
         }
         // 滾輪不套用觸發方式
-        P.nodes[5] = (profile_node_t){NODE_HOLD, CODE_WHEEL_DOWN, F(.6), F(.5), 0, 0, NF_TAP_RELEASE, 0, 0, 0};
+        P.nodes[5] = (profile_node_t){NODE_HOLD, CODE_WHEEL_DOWN, F(.6), F(.5), 0, 0, NF_TAP_RELEASE, 0, 0, 0, 0, 0, 0, 0, 0};
         reset(); S.wheel -= 1; step(1); assert(downs() == 1);
         step(40); assert(downs() == 0);
         // 落點半徑：可調，預設 5 px
-        P.nodes[5] = (profile_node_t){NODE_HOLD, 0x15, F(.6), F(.5), 0, 0, 0, 30, 0, 0};
+        P.nodes[5] = (profile_node_t){NODE_HOLD, 0x15, F(.6), F(.5), 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0};
         float far = 0;
         for (int i = 0; i < 300; i++) {
             S.keys[0] = 0x15; step(1);
@@ -967,7 +967,7 @@ int main(void)
     {
         profile_t keep = P;
         P.node_count = 6;
-        for (int k = 0; k < 6; k++) P.nodes[k] = (profile_node_t){NODE_HOLD, 0x1E + k, F(.1f + k * .12f), F(.5), 0, 0, 0, 0, 0, 0};
+        for (int k = 0; k < 6; k++) P.nodes[k] = (profile_node_t){NODE_HOLD, 0x1E + k, F(.1f + k * .12f), F(.5), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
         reset(); M.slot_limit = 7;
         for (int k = 0; k < 6; k++) S.keys[k] = 0x1E + k;
         step(5);
@@ -989,7 +989,7 @@ int main(void)
         profile_t keep = P;
         reset();
         P.node_count = 1;
-        P.nodes[0] = (profile_node_t){NODE_HOLD, CODE_MOUSE_LEFT, F(.5), F(.5), 0, 0, 0, 0, 0, 0};
+        P.nodes[0] = (profile_node_t){NODE_HOLD, CODE_MOUSE_LEFT, F(.5), F(.5), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
         S.buttons = 1; step(3);
         int slot = M.node[0].slot;
         assert(downs() == 1 && slot >= 2);
@@ -1020,7 +1020,7 @@ int main(void)
         profile_t keep = P;
         for (int mode = LOOK_SINGLE; mode <= LOOK_STEADY; mode++) for (int limit = 6; limit <= MAPPER_SLOTS; limit += 2) {
             P.look_mode = mode; P.node_count = 12;
-            for (int k = 0; k < 12; k++) P.nodes[k] = (profile_node_t){NODE_HOLD, 0x1E + k, F(.05f + k * .05f), F(.3f), 0, 0, 0, 0, 0, 0};
+            for (int k = 0; k < 12; k++) P.nodes[k] = (profile_node_t){NODE_HOLD, 0x1E + k, F(.05f + k * .05f), F(.3f), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
             const int first = 2 + (mode == LOOK_RELAY);
             reset(); M.slot_limit = limit;
             S.keys[0] = 0x1E; step(30);

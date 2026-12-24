@@ -865,8 +865,8 @@ void app_main(void)
         int rxi = (int)mapper.carry_x, ryi = (int)mapper.carry_y;
         float v1x = mapper.touch[1].x, v1y = mapper.touch[1].y;
         uint8_t style = mapper.joy_style, look = profile.look_mode;
-        map_stats_t stats = map_stats;
-        if (!(tick & 1)) map_stats = (map_stats_t){0};
+        map_stats_t stats = {0};
+        if (!(tick & 1)) { stats = map_stats; map_stats = (map_stats_t){0}; }   // 列印拍（偶數 tick）讀取即清零，窗口固定 1 秒
         xSemaphoreGive(lock);
         // ios=（2026-12 起）：輸出模式 0 Android、1 iOS，Windows 程式的「手機系統」按鈕用；舊版 Windows 程式只讀前四個欄位
         // fw=（2026-12-14 第 2 版起）：固件版本，見 version.h
