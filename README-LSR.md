@@ -96,14 +96,7 @@ SHA-1    10:8D:F6:CE:7B:E5:B0:1E:22:A5:65:EB:C0:2A:1A:5E:FA:57:02:53
 
 ## 接线与烧录教学（保姆级）
 
-原作者的图文教程（简体中文，含每一步照片），首次上手照着做最省事：
-
-- **双板、无需电脑（S3-A + S3-B）**：https://chenhaoyue.top/archives/esp32-keymapper-guide
-- **单板 + Windows 电脑（只用 S3-B）**：https://chenhaoyue.top/archives/esp32-keymapper-single-pc
-- **网页烧录（免安装，Chrome/Edge 打开即用）**：https://chenhaoyue.top/flasher/
-- **APP 下载（网盘）**：https://pan.quark.cn/s/b3d2d6064de1?pwd=aEvR　提取码 `aEvR`
-
-> 本仓库发布的 LSR 版 APK 与固件在 Releases（`lsr-app-<versionCode>.apk` + `update.signed`），已经装过 LSR 的手机走应用内更新即可，不必用网盘版本；网盘那份是原作者的通用包。
+> 安装包与固件都在本仓库 Releases（`lsr-app-<versionCode>.apk` + `update.signed`）；已经装过 LSR 的手机走应用内更新即可。
 
 ### 要买什么
 
