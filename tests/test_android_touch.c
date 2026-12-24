@@ -149,7 +149,7 @@ static void tick(unsigned dt)
 
 static void steps(int n) { while (n--) tick(1); }
 
-// C 方案後經典檔按住末端有生理微抖（上限 JOY_DRIFT_PX≈3px）：轮盘指不再嚴格靜止，
+// C 方案後經典檔按住末端有生理微抖（上限 JOY_DRIFT_PX≈5px）：轮盘指不再嚴格靜止，
 // 但必須留在錨點附近這個半徑內；其余風格仍嚴格靜止。panel 座標是旋轉過的，距離與螢幕等價。
 static bool wheel_near(uint16_t x, uint16_t y, float px)
 {
@@ -319,13 +319,13 @@ static void test_modes(void)
             steps(1000);
             // 保活不低於原速率（微抖只增不減）；非經典仍嚴格等于保活速率
             assert(s == JOY_CLASSIC ? packets - n >= 1000 / KEEPALIVE_MS : packets - n == 1000 / KEEPALIVE_MS);
-            assert(s == JOY_CLASSIC ? wheel_near(x, y, 4.5f) : (x == last_x[0] && y == last_y[0]));
+            assert(s == JOY_CLASSIC ? wheel_near(x, y, 6.5f) : (x == last_x[0] && y == last_y[0]));
             int overlap = 0;
             for (int i = 0; i < 1000; i++) {
                 k.x += 14;
                 tick(1);
                 assert(active & 1);
-                assert(s == JOY_CLASSIC ? wheel_near(x, y, 4.5f) : (x == last_x[0] && y == last_y[0]));
+                assert(s == JOY_CLASSIC ? wheel_near(x, y, 6.5f) : (x == last_x[0] && y == last_y[0]));
                 if (fingers >= 3) overlap++;
             }
             assert(look == LOOK_RELAY ? overlap > 0 : !overlap);
@@ -336,8 +336,8 @@ static void test_modes(void)
             steps(1000);
             // LSR：按住鍵有長按微動（±2px），座標一直在變，所以改查輪盤指靜止、保活仍在送
             assert(fingers == 3 && packets - n >= 1000 / KEEPALIVE_MS);
-            assert(s == JOY_CLASSIC ? wheel_near(x, y, 4.5f) : (last_x[0] == x && last_y[0] == y));
-            assert(!lifts && (s == JOY_CLASSIC ? wheel_near(x, y, 4.5f) : (x == last_x[0] && y == last_y[0])));
+            assert(s == JOY_CLASSIC ? wheel_near(x, y, 6.5f) : (last_x[0] == x && last_y[0] == y));
+            assert(!lifts && (s == JOY_CLASSIC ? wheel_near(x, y, 6.5f) : (x == last_x[0] && y == last_y[0])));
             k.keys[0] = 0;
             tick(1);
             assert(lifts == 1 && !(active & 1) && fingers == 2);
@@ -540,7 +540,7 @@ static void test_hold_drift(void)
     float mnx = 1e9f, mxx = -1e9f, mny = 1e9f, mxy = -1e9f;
     for (int i = 900; i < N; i++) { mnx = fminf(mnx, xs[i]); mxx = fmaxf(mxx, xs[i]); mny = fminf(mny, ys[i]); mxy = fmaxf(mxy, ys[i]); }
     float span = fmaxf(mxx - mnx, mxy - mny);
-    assert(span > 1.f && span < 6.5f);                     // 按住末端：單步跨整數像素、總擺幅受限（上限 3px 環）
+    assert(span > 2.f && span < 10.5f);                    // 按住末端：單步跨整數像素、總擺幅受限（上限 5px 環）
     assert(mxy < cy - 20);                                 // 仍推在頂端，沒有漂回中心
     k.keys[0] = 0;
     steps(400);
@@ -561,7 +561,7 @@ static void test_hold_drift(void)
         tick(1);
         smx = fmaxf(smx, hypotf(m.touch[0].x * p.screen_w - sx0, m.touch[0].y * p.screen_h - sy0));
     }
-    assert(smx > 1.f && smx < 8.f);                        // 斜跑穩態有微抖且幅度受限
+    assert(smx > 2.f && smx < 12.f);                       // 斜跑穩態有微抖且幅度受限
     k.keys[0] = k.keys[1] = k.keys[2] = 0;
     steps(400);
     assert(!m.touch[0].down);                              // 三鍵全放抬手乾淨
