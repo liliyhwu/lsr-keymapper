@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KEYS = ROOT / ".tools/release-key"
-SOURCES = (ROOT / "android-app/src/com/diy/keymapper/Update.java", ROOT / "windows-app/src/update.cpp")
+SOURCES = (ROOT / "android-app/src/com/lsr/keymapper/Update.java",)   # LSR：PC 端保持关闭自动更新，不参与更新签名比对
 SPKI = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 
 

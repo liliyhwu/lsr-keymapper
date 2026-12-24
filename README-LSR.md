@@ -112,6 +112,33 @@ SHA-1    10:8D:F6:CE:7B:E5:B0:1E:22:A5:65:EB:C0:2A:1A:5E:FA:57:02:53
 3. 打开悬浮球 → 进游戏 → 长按悬浮球编辑键位，把按键圈拖到游戏按钮上 → 保存
 4. 开启悬浮球即生效
 
+## 应用内更新（OTA）
+
+APP 打开时自动检查 GitHub Releases 上的签名清单（10 分钟节流），支持灰度百分比、最低版本强制更新、断点续传、SHA-256 与签名校验，下载完直接弹系统安装器；下载失败时可跳浏览器/夸克网盘兜底。PC 端不自动更新。
+
+**一次性配置**
+
+1. 更新签名密钥在 `.tools/release-key/{main,backup}.pem`（ECDSA P-256，`tools/update_sign.py keys` 生成）。**私钥不入库，务必另行备份**；丢了就再也签不出已装 APP 认可的清单，只能换钥后让用户手动重装。
+2. 公钥已写入 `Update.java` 的 `KEYS`。2026-12-24 换过一次钥：**测试38 及以前内置的是原作者公钥，收不到本通道，需手动装一次换钥版（测试39+）**，之后才能 OTA。
+3. 在 GitHub 建公开仓库，把 `Update.java` 的 `GH_REPO` 改成 `用户名/仓库名`，重新出包。
+
+**每次发布**
+
+```sh
+# 1. 正常构建 APK（版本号递增）
+# 2. 生成清单与 ASCII 文件名附件（产物在 dist/release/）
+python3 tools/lsr_release.py --apk android-app/build/LSR.apk \
+  --notes "1. 修复……\n2. 合入上游……"
+#    可选：--rollout 10（先推 10%）、--force（本版强制）、--min 38（低于 38 强制）
+#          --quark "https://pan.quark.cn/s/xxx" --quark-code abcd（网盘兜底）
+# 3. 按脚本提示，把 lsr-app-<code>.apk 和 update.signed 传到同一个正式 Release
+#    （tag 如 v2.0.8-39；不能是 Draft/Prerelease，否则 latest/download 固定地址 404）
+#    已登录 gh 可加 --gh --repo 用户名/仓库名 自动发布。
+```
+
+APP 读取的固定地址：`https://github.com/<owner>/<repo>/releases/latest/download/update.signed`。
+清单格式与字段见 `Update.java` 类注释；`tests/update_test.py` 覆盖验签、防回滚、续传与强制更新逻辑。
+
 ## 自己重新编译
 
 ```sh

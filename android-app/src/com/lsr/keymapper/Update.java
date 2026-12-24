@@ -34,14 +34,19 @@ import java.io.IOException;
  * APP 内下载失败时，更新页让人改用夸克网盘。只下载文件，不上传任何数据。
  */
 final class Update {
-    static final String BASE = "https://lsr.invalid/app/";   // LSR 自订：关闭原作者服务器的 APP 自动更新
+    // LSR 自己的更新通道：GitHub Releases。发布时把 APK 与 update.signed 作为同一个 Release 的附件，
+    // latest/download 固定指向最新正式版（不能发草稿/预发布，否则这个地址拿不到）。
+    // 发布脚本 tools/lsr_release.py 与 README-LSR.md「应用内更新」有完整步骤。
+    static final String GH_REPO = "CHANGE_ME/lsr-keymapper";   // 改成你的 GitHub「用户名/仓库名」
+    static final String BASE = "https://github.com/" + GH_REPO + "/releases/latest/download/";
     private static final String LIST = "update.signed";
     static final String NOTICE = "本软件为闲鱼（七九之间）独家修改使用，基于 GPL-3.0 原始码。";
 
-    /** 清单的签名公钥：平常用的、备用的。私钥在发布的电脑上，见 tools/update_sign.py。换掉就收不到以后的更新。 */
+    /** 清单的签名公钥：平常用的、备用的。私钥在发布电脑的 .tools/release-key/（tools/update_sign.py）。
+     *  2026-12-24 起换成 LSR 自己的密钥：测试38 及以前内置的是原作者公钥，收不到本通道，需手动装一次换钥版。 */
     private static final String[] KEYS = {
-        "f9bcd7e170f5a618b3c981ae81f5be4ca3e3665e6becdfa6a24463c2ce14f10f54a8296df211d138062e44613e9037551dbd2c3d432592a14357f8c896320cf3",
-        "5d3fcf890627a4ac72a9a4df4060b10250f09b09eee75cbce613446296f7032e67f7b728e08d8cc6c7c581406703e1ada66f18f9ac330d5a5e5fd2a7e1adee06"};
+        "6cda3536ea9b68c7b3bfad9370b25259f387f533babab52fe023515fec395e42d38f98c56135c25d3c34334ba27d1cc494526f1e484a6d1a5218921dab15704b",
+        "65a079efd5bab63d8e01e8f02002f6ff7658b3c225f85874b9d95cee171d2c877c8bf6960dce5a7131c580d6ac2fe35e730db3204a881b872cadaebf7ed402b0"};
 
     /** 这版 APP 的功能需要的板子固件（touch-side/main/version.h 的 FW_BUILD）。用到新的固件功能时一起改。
      *  P4 是 0：固件库的 P4 还是没有版本号的旧版，先不提示；等 P4 固件更新上线再改。 */
@@ -115,7 +120,11 @@ final class Update {
     void offered() { prefs.edit().putInt("offered", info.optInt("code")).apply(); }
     String version() { return info.optString("version"); }
     String notes() { return info.optString("notes"); }
-    String url() { return BASE + info.optString("path"); }
+    String url() {
+        String p = info.optString("path");
+        if (p.startsWith("http://") || p.startsWith("https://")) return p;   // 清单也可直接给绝对地址（换托管时用）
+        return BASE + p;
+    }
 
     /** 夸克网盘的数据夹（APP 内下载不了时用），没有就是 null。 */
     String quark() { String q = all.optString("quark"); return q.startsWith("https://pan.quark.cn/") ? q : null; }
@@ -137,8 +146,7 @@ final class Update {
     private void post() { if (changed != null) changed.run(); }
 
     /** now = 使用者自己按的：马上问，而且不看 rollout。 */
-    /** LSR：关闭 APP 自动更新。原版会从作者服务器下载 keymapper.apk，装的是别人的包名。 */
-    static final boolean SELF_UPDATE = false;
+    static final boolean SELF_UPDATE = true;   // LSR：启用自己的 GitHub Releases 更新通道（地址与公钥见上）
 
     void check(boolean now) {
         if (!SELF_UPDATE) return;
