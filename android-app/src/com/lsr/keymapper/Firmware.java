@@ -23,7 +23,7 @@ final class Firmware {
 
     final String id, name, version, description, path, sha256;
     final int size, offset;
-    final boolean test;                                  // true = 内建在这版 APK 里的测试固件，false = 服务器上的正式版
+    final boolean test;                                  // true = 内建在这版 APK 里的 LSR 固件（正式版L），false = 服务器源头固件（正式版C）
 
     private Firmware(JSONObject f, JSONObject part) {
         id = f.optString("id");
@@ -37,14 +37,14 @@ final class Firmware {
         test = false;
     }
 
-    /** 测试版 APK 内建的板子完整固件（build.sh 的 TEST_FW_B 放进去的），不用先传到服务器就能给别人试。正式版没有，回传 null。 */
+    /** 这版 APK 内建的板子完整固件（build.sh 的 TEST_FW_B 放进去的，即正式版L），不用先传到服务器就能给别人用。没内建回传 null。 */
     static Firmware bundled(Context c) {
         byte[] d;
         try { d = asset(c); } catch (IOException e) { return null; }
         if (d.length < 0x10100) return null;
         int n = 0;
         while (n < 32 && d[0x10030 + n] != 0) n++;         // esp_app_desc_t 在映像的 0x20，版本字串在它的第 16 byte
-        return new Firmware(new String(d, 0x10030, n) + "（内建测试版）", d.length, sha(d));
+        return new Firmware(new String(d, 0x10030, n) + "（内建）", d.length, sha(d));
     }
 
     private static byte[] asset(Context c) throws IOException {

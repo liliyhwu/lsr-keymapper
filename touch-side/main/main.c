@@ -54,7 +54,7 @@ static bool ext_on;                         // 有用 ext_map；否則照 profil
 static hand_t hand;                         // 輪盤手勢模型（所有遊戲共用），mapper.hand 指向這裡
 static uint8_t hand_raw[HAND_MAX_LEN];      // 原始格式，供網頁讀回
 static uint16_t hand_raw_len;
-static uint8_t joy_style = JOY_STYLE_DEFAULT; // 輪盤擬真風格（存 NVS "keymap"/"joycfg"，預設 JOY_NATURAL）
+static uint8_t joy_style = JOY_CLASSIC;     // 2.0.9 起產品層僅開放經典（真機視角衝突未定位，其餘檔停用）；引擎保留待修復
 static joy_tune_t joy_tune;                 // 輪盤擬真細調參數與延遲抬手設定
 static volatile uint8_t joy_rev, joy_writer; // 輪盤參數版本與最後寫入者（供 APP 與網頁自動同步）
 static bool edit_mode;
@@ -168,6 +168,13 @@ void app_get_joy_cfg(uint8_t *style, uint16_t out[8])
 uint8_t app_set_joy_cfg(uint8_t source, uint8_t style, const uint16_t cfg[8])
 {
     if (!joy_style_valid(style)) return 0;
+    // 2.0.9：競技/自然/深度在真機會鎖視角，根因未定位前一律轉經典執行（APP/網頁舊請求也兜住）。
+    // 轉檔時改用經典預設，僅保留使用者自訂的延遲抬手與斜跑隨機，避免把拟真檔參數帶進經典。
+    if (style != JOY_CLASSIC) {
+        ESP_LOGW(TAG, "2.0.9 僅開放經典風格，請求 %u 已轉為經典", style);
+        style = JOY_CLASSIC;
+        cfg = NULL;
+    }
     xSemaphoreTake(lock, portMAX_DELAY);
     joy_tune_t tn;
     if (cfg) {
@@ -224,7 +231,7 @@ static void load_hand(void)
     size_t jlen = sizeof jblob;
     uint8_t js;
     if (nvs_get_blob(h, "joycfg", jblob, &jlen) == ESP_OK && (jlen == 10 || jlen == 8) && joy_style_valid(jblob[0])) {
-        joy_style = jblob[0];
+        joy_style = JOY_CLASSIC;                    // 2.0.9 僅經典：舊存檔的拟真檔一律轉經典
         joy_tune_t def = joy_preset_tune(joy_style);
         joy_tune = (joy_tune_t){
             .roam_pct = jblob[1], .angle_deg = jblob[2], .arc_pct = jblob[3],
@@ -233,11 +240,17 @@ static void load_hand(void)
             .curve_algo = jlen == 10 ? jblob[8] : def.curve_algo,
             .speed_var = jlen == 10 ? jblob[9] : def.speed_var,
         };
+        if (jblob[0] != JOY_CLASSIC) {              // 轉檔只保留延遲抬手與斜跑隨機，其餘回經典預設
+            joy_tune_t c = def;
+            c.hold_ms = joy_tune.hold_ms;
+            c.sprint_jitter = joy_tune.sprint_jitter;
+            joy_tune = c;
+        }
         joy_tune_sanitize(&joy_tune);
         mapper_set_joy(&mapper, joy_style, joy_tune);
     } else if (nvs_get_u8(h, "joy", &js) == ESP_OK && joy_style_valid(js)) {
-        joy_style = js;
-        joy_tune = joy_preset_tune(js);
+        joy_style = JOY_CLASSIC;
+        joy_tune = joy_preset_tune(joy_style);
         mapper_set_joy(&mapper, joy_style, joy_tune);
     }
     bool ok = nvs_get_blob(h, "hand", buf, &len) == ESP_OK && apply_hand(buf, len);

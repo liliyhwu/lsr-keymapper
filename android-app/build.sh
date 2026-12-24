@@ -20,7 +20,7 @@ else
 fi
 OUT=LSR.apk
 rm -rf build; mkdir -p build/gen build/classes
-# 测试版：TEST_FW_B=完整固件.bin TEST_NAME=1.0.0-测试1 ./build.sh，固件包进 APK，烧录页直接用它
+# 内嵌固件（正式版L）：TEST_FW_B=完整固件.bin TEST_NAME=2.0.9 ./build.sh，固件包进 APK，烧录页「正式版L」直接用它
 TEST=()
 if [ -n "$TEST_FW_B" ]; then mkdir -p build/assets; cp "$TEST_FW_B" build/assets/test_b.bin; TEST=(-A build/assets --version-name "$TEST_NAME" --replace-version); fi
 $BT/aapt2 compile --dir res -o build/res.zip

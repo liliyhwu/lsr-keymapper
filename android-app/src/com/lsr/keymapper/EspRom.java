@@ -401,12 +401,12 @@ final class EspRom {
     Plan plan(byte[] img, int offset, int mode, boolean appOnly) throws IOException {
         Plan p = new Plan();
         int app = offset == 0 ? appOffset(img) : -1;
-        if (appOnly && app > 0 && mode != FULL) {        // 测试版：程式以外的东西和正式版一样，不用重写
+        if (appOnly && app > 0 && mode != FULL) {        // 内建固件（正式版L）：程式以外的东西和源头固件一样，不用重写
             p.fresh = false;
             p.full = false;
             p.regions = new ArrayList<>();
             p.regions.add(new Region(app, java.util.Arrays.copyOfRange(img, app, img.length)));
-            p.why = "测试版：只写程式段，bootloader 和分区表不动";
+            p.why = "正式版L：只写程式段，bootloader 和分区表不动";
             return p;
         }
         int desc = app + 0x20, name = desc + 0x30;      // esp_app_desc_t：magic、安全版本、保留、版本号 32 byte，再来是专案名称 32 byte

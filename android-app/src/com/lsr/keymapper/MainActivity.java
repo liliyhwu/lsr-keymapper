@@ -71,7 +71,7 @@ public class MainActivity extends Activity implements UsbLink.Listener {
     private final Flash.Listener flashListener = this::updateFlash;
     private View flashDot, flashCard;
     private TextView flashState, flashHint, flashVersion, flashFoot, flashTitle, flashPct, flashDetail;
-    private LinearLayout flashSource;                    // 「固件」测试版／正式版，只有测试版 APK 才显示
+    private LinearLayout flashSource;                    // 「固件」正式版L（内建 LSR）／正式版C（服务器源头），只有内建固件的包才显示
     private FlashViews.Steps flashSteps;
     private FlashViews.Bar flashBar;
     private SlideToConfirm flashSlide;
@@ -1302,8 +1302,8 @@ public class MainActivity extends Activity implements UsbLink.Listener {
         flashVersion = ui.text("", 15, ui.sub, false);
         ver.addView(flashVersion);
         ui.pressable(ver, () -> { if (flash.firmware(flash.targetB) == null) { flash.loadList(true); updateFlash(); } });
-        // 测试版 APK 里内建了本机编译的固件：和服务器上的正式版分开放，别混在一起烧
-        flashSource = ui.choice(g, R.drawable.ic_chip, ORANGE, "固件", new String[]{"测试版", "正式版"}, flash.source, k -> {
+        // 内建的本机编译 LSR 固件（正式版L）和服务器上的源头固件（正式版C）分开放，别混在一起烧
+        flashSource = ui.choice(g, R.drawable.ic_chip, ORANGE, "固件", new String[]{"正式版L", "正式版C"}, flash.source, k -> {
             if (flash.state == Flash.RUNNING) return;
             flash.source = k;
             flash.targetB = true;
@@ -1374,7 +1374,7 @@ public class MainActivity extends Activity implements UsbLink.Listener {
         help(help, R.drawable.ic_chip, BLUE, "板子怎么烧", "手机接板子平常接手机的那个 USB 口就好，APP 会让板子自己进入下载模式，不用按按键。\n\n板子上的固件很旧时还不支持这样做：这一次改接板子的 COM 口烧，之后就能直接用 USB 口。");
         help(help, R.drawable.ic_pc, ORANGE, "电脑那边做什么", "单板方案里，键盘鼠标插电脑，电脑端的 LSR 负责读键，再经 USB 线（板子的 COM 口）把按键送给板子，由板子向手机输出触控。\n\n板子接手机的那条 USB 线不用拔，电脑和手机可以同时接着板子。");
         help(help, R.drawable.ic_flip, INDIGO, "第一次烧录还是更新", "选「自动」时，APP 连上板子后先比对板上的分区表和程式名称：和要烧的固件是同一套，就只写有变动的部分（通常只有程式），键位、Wi-Fi 密码、iPhone 模式都留著；板上没有固件或是别的固件，就整片写入。板上已经是同一个版本时什么都不写，直接重开。");
-        help(help, R.drawable.ic_cloud, GREEN, "固件从哪里来", "和网页烧录器（chenhaoyue.top/flasher）用同一份固件，下载后会核对 SHA-256，对不上就不烧。下载过的固件留在手机上，下次不用再下载。\n\n测试版 APK 里另外内建了一份本机编译的固件，「固件」切到测试版就能烧它，切回正式版还是走服务器那一份。");
+        help(help, R.drawable.ic_cloud, GREEN, "固件从哪里来", "正式版C 和网页烧录器（chenhaoyue.top/flasher）用同一份源头固件，下载后会核对 SHA-256，对不上就不烧。下载过的固件留在手机上，下次不用再下载。\n\n这版 APP 另外内建了本机编译的 LSR 固件（正式版L），「固件」切到正式版L 就能烧它，切到正式版C 还是走服务器那一份。");
         help(help, R.drawable.ic_eye, GRAY, "烧不进去时", "换一条能传数据的线（有些线只能充电），确认手机支持 OTG。COM 口烧不进去时按住板子的 BOOT 键、按一下 RST，放开 BOOT 再试。烧到一半断掉板子不会坏，重新烧一次就好。");
         updateFlash();
     }
@@ -1429,15 +1429,15 @@ public class MainActivity extends Activity implements UsbLink.Listener {
         Firmware fw = f.firmware(b);
         boolean testFw = fw != null && fw.test;
         if (flashSource != null && flash.hasTest()) flashSource.setVisibility(View.VISIBLE);
-        flashVersion.setText(fw != null ? (testFw ? "测试版 · " : "正式版 · ") + fw.version
+        flashVersion.setText(fw != null ? (testFw ? "正式版L · " : "正式版C · ") + fw.version
                 : f.loading() ? "读取中…" : f.listError != null ? "读不到，点一下重试" : "服务器上没有");
-        flashVersion.setTextColor(testFw || (fw == null && !f.loading() && f.listError != null) ? ui.warn : ui.sub);
+        flashVersion.setTextColor(fw == null && !f.loading() && f.listError != null ? ui.warn : ui.sub);
         String[] how = {"自动：连上后先检查板子。已经有这套固件就只更新程式、保留键位；空板或原本是别的固件就全量写入。",
                 "更新：只写有变动的部分，键位和设定保留。板上不是这套固件时会改成全量。",
                 "全量：整片重写，等于网页烧录器的完整烧录，键位和设定会清空。"};
         flashFoot.setText("单板方案的触控板，Android／iPhone 通用。手机接它的 USB 口，键盘鼠标交给电脑端。"
                 + "\n" + how[Math.max(0, Math.min(2, flash.mode))]
-                + (testFw ? "\n\n现在选的是内建测试版：和这版 APP 一起编译的固件，不是服务器上的正式版。想回到正式版，上面的「固件」切到正式版。" : ""));
+                + (testFw ? "\n\n现在选的是正式版L：和这版 APP 一起编译的 LSR 固件。想用源头固件，上面的「固件」切到正式版C。" : ""));
 
         boolean show = f.state != Flash.IDLE;
         if (show != flashShown) {

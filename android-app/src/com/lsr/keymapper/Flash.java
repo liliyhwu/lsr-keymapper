@@ -79,18 +79,18 @@ final class Flash {
         return t + WEIGHT[Math.min(step, WEIGHT.length - 1)] * Math.max(0, Math.min(1, fraction));
     }
 
-    private Firmware test;                               // 测试版 APK 内建的板子固件
+    private Firmware test;                               // 内建的 LSR 固件（正式版L）
     private boolean testRead;
-    volatile int source = 0;                             // 烧哪一份：0 = 内建测试版，1 = 服务器正式版
+    volatile int source = 0;                             // 烧哪一份：0 = 正式版L（内建），1 = 正式版C（服务器源头）
 
-    /** 这版 APK 里有没有内建测试固件；没有就只在正式版和「读不到」之间切换。 */
+    /** 这版 APK 里有没有内建 LSR 固件；没有就只在正式版C 和「读不到」之间切换。 */
     boolean hasTest() { if (!testRead) { testRead = true; test = Firmware.bundled(ctx); } return test != null; }
 
     Firmware firmware(boolean b) {
         if (!testRead) { testRead = true; test = Firmware.bundled(ctx); }
         if (b && test != null && source == 0) return test;
         if (firmwares != null) for (Firmware f : firmwares) if (f.forBoard(b)) return f;
-        return b && test != null ? test : null;          // 正式版还没读到时，先给出测试版，别让滑条卡住
+        return b && test != null ? test : null;          // 正式版C 还没读到时，先给出正式版L，别让滑条卡住
     }
 
     /** 读服务器的固件清单（已经有就不再读，除非 force）。 */

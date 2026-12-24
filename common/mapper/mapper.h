@@ -8,6 +8,8 @@
 #define MAPPER_SLOTS 8             // 0 搖桿，1 視角，2..7 按鍵（雙指接力時 2 也給視角）
 
 // 輪盤移動風格：存在 NVS "keymap"/"joycfg"，不改 profile 二進位格式以維持 APP／Windows 相容
+// 2.0.9 起產品層僅開放 JOY_CLASSIC：1..3 在真機會鎖視角（根因未定位），板端入口一律轉經典；
+// 引擎與測試保留，修復後再開放。協議位元組含義不變。
 enum {
     JOY_CLASSIC = 0,               // 經典 8 向（分段 S 曲線＋圓弧換向＋折線微動），沿用 LSR 既有 A/B 手勢軌跡
     JOY_CRISP   = 1,               // 競技俐落

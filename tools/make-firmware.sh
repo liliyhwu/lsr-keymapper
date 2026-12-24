@@ -28,4 +28,4 @@ python3 "$ESPTOOL" --chip esp32s3 merge_bin -o "$OUT" \
 
 ls -l "$OUT"
 echo "固件版本：$(strings "$B/touch_side.bin" | grep -m1 '^KMFW=' || true)"
-echo "烧写：TEST_FW_B=$OUT TEST_NAME=<APP 版本>-测试1 bash android-app/build.sh"
+echo "烧写：TEST_FW_B=$OUT TEST_NAME=<APP 版本，如 2.0.9> bash android-app/build.sh   # 内嵌即烧录页「正式版L」"

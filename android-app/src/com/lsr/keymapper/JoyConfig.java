@@ -14,14 +14,13 @@ final class JoyConfig {
     static final int JOY_CLASSIC = 0, JOY_CRISP = 1, JOY_NATURAL = 2, JOY_DEEP = 3;
     static final int CURVE_SPRING = 0, CURVE_BEZIER = 1, CURVE_SWAVE = 2, CURVE_SPIRAL = 3, CURVE_MIX = 4;
 
-    static final String[] STYLE_LABELS = {"经典", "竞技", "自然", "深度"};
+    // 2.0.9：竞技/自然/深度在真机锁视角，根因未定位前产品层只开放经典；
+    // 协议常量与 PRESETS 保留（板端引擎仍在），修复后把标签加回来即可重新开放。
+    static final String[] STYLE_LABELS = {"经典"};
     static final String[] CURVE_LABELS = {"生理弧", "贝塞尔", "S 摆线", "涡旋弧", "混合"};
 
     static final String[] STYLE_NOTES = {
-        "经典 8 向分段圆弧与微动（旧版手感；下方亦可自由切换贝塞尔／S 摆线、动态变速、斜跑随机与延迟抬手）。",
-        "双控点贝塞尔＋35% 动态变速，起步与急停最利落（适度游走椭圆、无尖角折返）。",
-        "预设推荐。混合不规则曲线＋62% 滑动动态变速＋游走圆心自由椭圆海（每圈不重叠）＋U 型掉头无尖角，兼具真手轨迹与跟手操控。",
-        "大跨度游走圆心＋混合不规则手搓曲线，变速波动收敛后保留奔放轨迹，优先流畅不卡顿。",
+        "经典 8 向分段圆弧与微动（旧版手感；下方亦可自由切换贝塞尔／S 摆线、动态变速、斜跑随机与延迟抬手）。\n竞技／自然／深度因真机视角冲突暂禁用，2.0.9 起仅保留经典，定位修复后再开放。",
     };
 
     static final String[] CURVE_NOTES = {
@@ -41,16 +40,16 @@ final class JoyConfig {
         {70, 13, 72, 58, 10, CURVE_MIX, 50},
     };
 
-    int style = JOY_NATURAL;
-    int roamPct = 70;
-    int angleDeg = 13;
-    int arcPct = 72;
-    int speedPct = 58;
-    int sprintJitter = 10;
+    int style = JOY_CLASSIC;
+    int roamPct = 0;
+    int angleDeg = 0;
+    int arcPct = 0;
+    int speedPct = 70;
+    int sprintJitter = 0;
     int holdMs = 0;
     int holdMem = 300;
-    int curveAlgo = CURVE_MIX;
-    int speedVar = 62;
+    int curveAlgo = CURVE_SPRING;
+    int speedVar = 0;
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -140,7 +139,7 @@ final class JoyConfig {
     static JoyConfig load(Context c) {
         SharedPreferences p = c.getSharedPreferences("joy", 0);
         JoyConfig j = new JoyConfig();
-        j.style = p.getInt("style", JOY_NATURAL);
+        j.style = p.getInt("style", JOY_CLASSIC);
         int[] pr = PRESETS[clamp(j.style, 0, STYLE_LABELS.length - 1)];
         j.roamPct = p.getInt("roam", pr[0]);
         j.angleDeg = p.getInt("angle", pr[1]);

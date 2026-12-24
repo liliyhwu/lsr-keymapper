@@ -18,7 +18,7 @@ final class JoyCurveView extends View {
     private final float[] sampleDots = new float[240];
     private int dotCount;
 
-    private int style = JoyConfig.JOY_NATURAL, roamPct = 70, angleDeg = 13, arcPct = 72;
+    private int style = JoyConfig.JOY_CLASSIC, roamPct = 0, angleDeg = 0, arcPct = 0;
     private int speedPct = 58, sprintJitter = 10, holdMs = 0, curveAlgo = JoyConfig.CURVE_MIX, speedVar = 62;
     private int seed = 0x20261219;
 
