@@ -41,34 +41,54 @@ final class Fetch {
         }
     }
 
-    /** 再试也没用的错误。 */
-    private static final class Refused extends IOException { Refused(String s) { super(s); } }
+    /** 再试也没用的错误。perSource = true 表示只是「这个源没有」，换一个地址可能就有（404 之类）。 */
+    private static final class Refused extends IOException {
+        final boolean perSource;
+        Refused(String s, boolean perSource) { super(s); this.perSource = perSource; }
+    }
 
-    private static void once(String url, File part, long had, long size, Progress p) throws IOException {
+    /** 依序试每一个地址：网络不通、这个源没有（404）就换下一个；安装档本身有问题（大小不对、手机没空间）就不再换。
+     *  回传用的是第几个地址（-1 = 都不行）。part 是同一个档，换源时接着上次断掉的地方续传。 */
+    static int fileAny(String[] urls, File part, long size, Progress p) throws IOException {
+        IOException why = null;
+        for (int i = 0; i < urls.length; i++) {
+            try { file(urls[i], part, size, p); return i; }
+            catch (Refused e) { if (!e.perSource) throw e; why = e; }
+            catch (IOException e) { why = e; }
+        }
+        throw why == null ? new IOException("没有可用的更新地址") : why;
+    }
+
+    static HttpURLConnection open(String url, int connectMs, int readMs) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(10000);
-        h.setReadTimeout(15000);
+        h.setConnectTimeout(connectMs);
+        h.setReadTimeout(readMs);
         h.setUseCaches(false);
         h.setRequestProperty("User-Agent", "CHY-keymapper");   // 默认会带手机型号
         h.setRequestProperty("Accept-Encoding", "identity");
+        return h;
+    }
+
+    private static void once(String url, File part, long had, long size, Progress p) throws IOException {
+        HttpURLConnection h = open(url, 10000, 15000);
         if (had > 0) h.setRequestProperty("Range", "bytes=" + had + "-");
         try {
             int code = h.getResponseCode();
             String range = h.getHeaderField("Content-Range");
             if (code == 206 && (range == null || !range.startsWith("bytes " + had + "-")) || code == 416) { part.delete(); throw new IOException("下载中断"); }
-            if (code >= 400 && code < 500 && code != 408 && code != 429) throw new Refused("服务器上找不到更新档（" + code + "）");
+            if (code >= 400 && code < 500 && code != 408 && code != 429) throw new Refused("服务器上找不到更新档（" + code + "）", true);
             if (code != 200 && code != 206) throw new IOException("服务器回应 " + code);
             long n = code == 206 ? had : 0;                // 不支持续传的服务器会从头给
             try (InputStream in = h.getInputStream(); FileOutputStream o = new FileOutputStream(part, code == 206)) {
                 byte[] buf = new byte[16384];
                 for (int k; (k = in.read(buf)) > 0; ) {
-                    if ((n += k) > size) { o.close(); part.delete(); throw new Refused("更新档的大小不对，请稍后再试"); }
+                    if ((n += k) > size) { o.close(); part.delete(); throw new Refused("更新档的大小不对，请稍后再试", true); }
                     o.write(buf, 0, k);
                     if (p != null) p.set(n, size);
                 }
             }
         } catch (FileNotFoundException e) {              // 开不了文件（空间不足、数据夹被清掉）
-            throw new Refused("手机存不下更新档，请清出一点空间再试");
+            throw new Refused("手机存不下更新档，请清出一点空间再试", false);
         } finally {
             h.disconnect();
         }

@@ -13,7 +13,8 @@ cc $F -Itouch-side/main tests/test_phone_link.c -o "$O/l" && "$O/l"
 cc $F -Itouch-side/main tests/test_map_schedule.c -o "$O/schedule" && "$O/schedule"
 cc $F -Itouch-side/main tests/test_usbid.c touch-side/main/usbid.c -o "$O/u" && "$O/u"
 J=.tools/android/jdk/bin
-$J/javac -encoding UTF-8 -d "$O/j" android-app/src/com/lsr/keymapper/Profile.java android-app/src/com/lsr/keymapper/Keys.java android-app/src/com/lsr/keymapper/Hand.java android-app/src/com/lsr/keymapper/Panel.java tests/java/com/lsr/keymapper/Dump.java tests/java/com/lsr/keymapper/PanelCheck.java android-app/src/com/lsr/keymapper/Signed.java android-app/src/com/lsr/keymapper/Fetch.java tests/java/com/lsr/keymapper/UpdateCheck.java android-app/src/com/lsr/keymapper/BoardId.java android-app/src/com/lsr/keymapper/UsbPairs.java tests/java/com/lsr/keymapper/BoardIdCheck.java
+$J/javac -encoding UTF-8 -d "$O/j" android-app/src/com/lsr/keymapper/Profile.java android-app/src/com/lsr/keymapper/Keys.java android-app/src/com/lsr/keymapper/Hand.java android-app/src/com/lsr/keymapper/Panel.java tests/java/com/lsr/keymapper/Dump.java tests/java/com/lsr/keymapper/PanelCheck.java android-app/src/com/lsr/keymapper/Signed.java android-app/src/com/lsr/keymapper/Fetch.java tests/java/com/lsr/keymapper/UpdateCheck.java android-app/src/com/lsr/keymapper/BoardId.java android-app/src/com/lsr/keymapper/UsbPairs.java android-app/src/com/lsr/keymapper/Mirror.java tests/java/com/lsr/keymapper/MirrorCheck.java tests/java/com/lsr/keymapper/BoardIdCheck.java
+$J/java -cp "$O/j" com.lsr.keymapper.MirrorCheck
 $J/java -cp "$O/j" com.lsr.keymapper.BoardIdCheck
 $J/java -cp "$O/j" com.lsr.keymapper.PanelCheck
 python3 tests/update_test.py "$O/j"

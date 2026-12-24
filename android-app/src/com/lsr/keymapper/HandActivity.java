@@ -673,7 +673,7 @@ public final class HandActivity extends Activity implements UsbLink.Listener {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int done, total = 1;
         Progress(Ui ui) { super(ui.c); this.ui = ui; setLayerType(LAYER_TYPE_HARDWARE, null); }
-        void set(int d, int t) { done = d; total = t; setContentDescription("第 " + (d + 1) + " 次，共 " + t + " 次"); invalidate(); }
+        void set(int d, int t) { done = d; total = Math.max(1, t); setContentDescription("第 " + (d + 1) + " 次，共 " + t + " 次"); invalidate(); }   // total 至少 1，免得画弧时除到 0
 
         @Override protected void onDraw(Canvas c) {
             float w = 4.5f * ui.dp, s = getWidth(), seg = 360f / total, sp = getResources().getDisplayMetrics().scaledDensity;

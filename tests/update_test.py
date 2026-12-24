@@ -110,6 +110,23 @@ r, part = fetch("huge")
 assert r.startswith("NO") and not part.exists()
 assert fetch("gone")[0].startswith("NO") and len(asked) == 1                       # 404 不用一直重試
 assert fetch("down")[0].startswith("NO") and len(asked) == 4
+
+# ---------------------------------------------------------------- 換源（國內直連 GitHub 常連不上）
+sha = hashlib.sha256(FILE).hexdigest()
+
+
+def fetchany(m, name="any.part"):
+    part = T / name
+    part.unlink(missing_ok=True)
+    asked.clear()
+    return java("fetchany", ",".join(url + x for x in m.split(",")), part, len(FILE))
+
+
+assert fetchany("gone,plain") == f"OK 1 {sha}"                    # 第一個源 404 就換下一個
+assert fetchany("down,plain") == f"OK 1 {sha}" and len(asked) == 5  # 503 也換源（先試滿 4 次才換）
+assert fetchany("plain,gone") == f"OK 0 {sha}"                    # 第一個就通
+assert fetchany("huge,plain") == f"OK 1 {sha}"                    # 這個源給的檔多了東西，換源重來
+assert fetchany("huge", "h.part").startswith("NO")                # 每個源都給錯的檔就放棄
 srv.shutdown()
 
 # ---------------------------------------------------------------- 發佈工具

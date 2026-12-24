@@ -119,12 +119,11 @@ final class Firmware {
     }
 
     /** expect = 应该有多大，0 = 不知道（读清单，最多 4 MB）。服务器给得太多就中止。 */
-    static byte[] get(String url, Progress p, int expect) throws IOException {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(10000);
-        h.setReadTimeout(15000);
-        h.setUseCaches(false);
-        h.setRequestProperty("User-Agent", "CHY-keymapper");   // 默认会带手机型号
+    static byte[] get(String url, Progress p, int expect) throws IOException { return get(url, p, expect, 10000, 15000); }
+
+    /** 读清单用短一点的时间上限：连不上就快点换下一个地址，别让人对着「检查中」等半分钟。 */
+    static byte[] get(String url, Progress p, int expect, int connectMs, int readMs) throws IOException {
+        HttpURLConnection h = Fetch.open(url, connectMs, readMs);   // 连线设定和下载安装档共用一份
         try {
             int code = h.getResponseCode();
             if (code != 200) throw new IOException("服务器回应 " + code);

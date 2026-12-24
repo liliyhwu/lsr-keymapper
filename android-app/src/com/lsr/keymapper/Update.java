@@ -120,11 +120,8 @@ final class Update {
     void offered() { prefs.edit().putInt("offered", info.optInt("code")).apply(); }
     String version() { return info.optString("version"); }
     String notes() { return info.optString("notes"); }
-    String url() {
-        String p = info.optString("path");
-        if (p.startsWith("http://") || p.startsWith("https://")) return p;   // 清单也可直接给绝对地址（换托管时用）
-        return BASE + p;
-    }
+    /** 给浏览器用的地址：上次成功的那一个源优先。 */
+    String url() { return Mirror.urls(BASE, info.optString("path"), prefs.getInt("src", 0))[0]; }
 
     /** 夸克网盘的数据夹（APP 内下载不了时用），没有就是 null。 */
     String quark() { String q = all.optString("quark"); return q.startsWith("https://pan.quark.cn/") ? q : null; }
@@ -160,15 +157,21 @@ final class Update {
             byte[] raw = null;
             JSONObject got = null;
             String err = null;
-            try {
-                raw = Firmware.get(BASE + LIST, null, 0);
-                got = parse(raw);
-            } catch (IOException e) {                       // 用上次读到的清单
-                err = offline(e) ? "连不上服务器" : raw != null ? e.getMessage() : "服务器上没有更新数据";
+            int src = -1;
+            for (String u : Mirror.urls(BASE, LIST, prefs.getInt("src", 0))) {
+                try {                                     // 直连不通就换镜像，清单验签在 parse 里，镜像伪造不了
+                    raw = Firmware.get(u, null, 0, 8000, 10000);
+                    got = parse(raw);
+                    src = Mirror.source(u);
+                    break;
+                } catch (IOException e) {                  // 换下一个地址；都不行就用上次读到的清单
+                    err = offline(e) ? "连不上更新服务器" : raw != null ? e.getMessage() : "服务器上没有更新数据";
+                }
             }
             JSONObject j = got;
             byte[] d = raw;
             String why = err;
+            int used = src;
             main.post(() -> {
                 checking = false;
                 boolean old = j != null && j.optInt("seq") < all.optInt("seq");
@@ -178,7 +181,7 @@ final class Update {
                     String was = info.optString("sha256");
                     use(j);
                     if (!info.optString("sha256").equals(was) && state != LOADING) { state = IDLE; recall(); }
-                    prefs.edit().putString("signed", android.util.Base64.encodeToString(d, android.util.Base64.NO_WRAP)).apply();
+                    prefs.edit().putString("signed", android.util.Base64.encodeToString(d, android.util.Base64.NO_WRAP)).putInt("src", used).apply();
                 }
                 post();
             });
@@ -223,26 +226,42 @@ final class Update {
         fraction = 0;
         error = null;
         post();
-        String url = url(), sha = sha();
+        String sha = sha();
         int size = info.optInt("size"), code = info.optInt("code");
+        String[] urls = Mirror.urls(BASE, info.optString("path"), prefs.getInt("src", 0));
+        if (size <= 0 || sha.isEmpty()) {                   // 清单缺字段就别开始下载，免得下到一半才说不对
+            state = FAILED;
+            error = "服务器上的更新数据不完整，请稍后再试";
+            post();
+            return;
+        }
         new Thread(() -> {
             String err = null;
             File part = part(ctx, sha), f = file(ctx);
             try {
                 long[] last = {0};
-                Fetch.file(url, part, size, (n, total) -> {
-                    long t = SystemClock.uptimeMillis();
-                    if (t - last[0] < 50) return;
-                    last[0] = t;
-                    float x = total > 0 ? n / (float) total : 0;
-                    main.post(() -> { if (state == LOADING) { fraction = x; post(); } });
-                });
-                if (!Fetch.sha(part).equals(sha)) { part.delete(); throw new IOException("下载的文件校验不符，请再试一次"); }
+                String[] order = urls;
+                int used;
+                for (int pass = 0; ; pass++) {               // 镜像给的是坏档就换一条线路重来，最多两轮
+                    used = Fetch.fileAny(order, part, size, (n, total) -> {
+                        long t = SystemClock.uptimeMillis();
+                        if (t - last[0] < 50) return;
+                        last[0] = t;
+                        float x = total > 0 ? n / (float) total : 0;
+                        main.post(() -> { if (state == LOADING) { fraction = x; post(); } });
+                    });
+                    if (Fetch.sha(part).equals(sha)) break;
+                    part.delete();
+                    if (pass > 0) throw new IOException("下载的文件校验不符，请再试一次");
+                    prefs.edit().remove("src").apply();         // 刚才那条线路给的不是这份档，下一轮从直连重新来
+                    order = Mirror.urls(BASE, info.optString("path"), 0);
+                }
+                prefs.edit().putInt("src", Mirror.source(order[used])).apply();   // 记住这次是哪条线路通，下次先试它
                 f.delete();
                 if (!part.renameTo(f)) throw new IOException("手机存不下更新档，请清出一点空间再试");
                 refuse(f, code);
             } catch (IOException e) {
-                err = offline(e) ? "连不上服务器，请检查网络" : e.getMessage() == null ? "下载失败" : e.getMessage();
+                err = offline(e) ? "连不上更新服务器，请检查网络后再试" : e.getMessage() == null ? "下载失败" : e.getMessage();
             }
             String x = err;
             main.post(() -> {

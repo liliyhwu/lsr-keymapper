@@ -148,6 +148,8 @@ python3 tools/lsr_release.py --apk android-app/build/LSR.apk \
 APP 读取的固定地址：`https://github.com/liliyhwu/lsr-keymapper/releases/latest/download/update.signed`。
 清单格式与字段见 `Update.java` 类注释；`tests/update_test.py` 覆盖验签、防回滚、续传与强制更新逻辑。
 
+**国内连不上 GitHub 是正常的**：清单和安装包都会依序试「直连 → 镜像」（`Mirror.java` 的 `PREFIX`，目前是 `gh-proxy.com`、`ghproxy.net`），每台手机记住上次成功的那条线路，下次先试它。镜像只是转发——清单有 ECDSA 签名、安装包有 SHA-256，镜像改不了内容，最多是取不到；某个镜像挂了改 `PREFIX` 即可。读清单的超时压到 8/10 秒，连不上就快点换源，不会对着「检查中」等半分钟。
+
 ## 自己重新编译
 
 ```sh
