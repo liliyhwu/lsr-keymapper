@@ -120,7 +120,7 @@ APP 打开时自动检查 GitHub Releases 上的签名清单（10 分钟节流�
 
 1. 更新签名密钥在 `.tools/release-key/{main,backup}.pem`（ECDSA P-256，`tools/update_sign.py keys` 生成）。**私钥不入库，务必另行备份**；丢了就再也签不出已装 APP 认可的清单，只能换钥后让用户手动重装。
 2. 公钥已写入 `Update.java` 的 `KEYS`。2026-12-24 换过一次钥：**测试38 及以前内置的是原作者公钥，收不到本通道，需手动装一次换钥版（测试39+）**，之后才能 OTA。
-3. 在 GitHub 建公开仓库，把 `Update.java` 的 `GH_REPO` 改成 `用户名/仓库名`，重新出包。
+3. 托管仓库已定为 `liliyhwu/lsr-keymapper`（公开，源码即本仓库 main 分支），`Update.java` 的 `GH_REPO` 已指向它；换仓库时只改这一处常量再出包。
 
 **每次发布**
 
@@ -136,7 +136,7 @@ python3 tools/lsr_release.py --apk android-app/build/LSR.apk \
 #    已登录 gh 可加 --gh --repo 用户名/仓库名 自动发布。
 ```
 
-APP 读取的固定地址：`https://github.com/<owner>/<repo>/releases/latest/download/update.signed`。
+APP 读取的固定地址：`https://github.com/liliyhwu/lsr-keymapper/releases/latest/download/update.signed`。
 清单格式与字段见 `Update.java` 类注释；`tests/update_test.py` 覆盖验签、防回滚、续传与强制更新逻辑。
 
 ## 自己重新编译
