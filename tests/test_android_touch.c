@@ -149,6 +149,14 @@ static void tick(unsigned dt)
 
 static void steps(int n) { while (n--) tick(1); }
 
+// C 方案後經典檔按住末端有生理微抖（上限 JOY_DRIFT_PX≈1.6px）：轮盘指不再嚴格靜止，
+// 但必須留在錨點附近這個半徑內；其余風格仍嚴格靜止。panel 座標是旋轉過的，距離與螢幕等價。
+static bool wheel_near(uint16_t x, uint16_t y, float px)
+{
+    return hypotf((float)((int)last_x[0] - (int)x) / 65535.f * p.screen_w,
+                  (float)((int)last_y[0] - (int)y) / 65535.f * p.screen_h) <= px;
+}
+
 // 直接看成功送到 USB 的觸點，避免只在映射器內變快、實際送出仍慢一拍。
 static void test_look_start(void)
 {
@@ -309,13 +317,15 @@ static void test_modes(void)
             unsigned n = packets;
             uint16_t x = last_x[0], y = last_y[0];
             steps(1000);
-            assert(packets - n == 1000 / KEEPALIVE_MS && x == last_x[0] && y == last_y[0]);
+            // 保活不低於原速率（微抖只增不減）；非經典仍嚴格等于保活速率
+            assert(s == JOY_CLASSIC ? packets - n >= 1000 / KEEPALIVE_MS : packets - n == 1000 / KEEPALIVE_MS);
+            assert(s == JOY_CLASSIC ? wheel_near(x, y, 3.f) : (x == last_x[0] && y == last_y[0]));
             int overlap = 0;
             for (int i = 0; i < 1000; i++) {
                 k.x += 14;
                 tick(1);
                 assert(active & 1);
-                assert(x == last_x[0] && y == last_y[0]);
+                assert(s == JOY_CLASSIC ? wheel_near(x, y, 3.f) : (x == last_x[0] && y == last_y[0]));
                 if (fingers >= 3) overlap++;
             }
             assert(look == LOOK_RELAY ? overlap > 0 : !overlap);
@@ -325,8 +335,9 @@ static void test_modes(void)
             n = packets;
             steps(1000);
             // LSR：按住鍵有長按微動（±2px），座標一直在變，所以改查輪盤指靜止、保活仍在送
-            assert(fingers == 3 && packets - n >= 1000 / KEEPALIVE_MS && last_x[0] == x && last_y[0] == y);
-            assert(!lifts && x == last_x[0] && y == last_y[0]);
+            assert(fingers == 3 && packets - n >= 1000 / KEEPALIVE_MS);
+            assert(s == JOY_CLASSIC ? wheel_near(x, y, 3.f) : (last_x[0] == x && last_y[0] == y));
+            assert(!lifts && (s == JOY_CLASSIC ? wheel_near(x, y, 3.f) : (x == last_x[0] && y == last_y[0])));
             k.keys[0] = 0;
             tick(1);
             assert(lifts == 1 && !(active & 1) && fingers == 2);
@@ -501,6 +512,46 @@ static void stress(void)
     printf("Android 觸控通過，%u 幀壓測，三指以上 1 ms 最大輪盤位移 %.2f px\n", total, peak);
 }
 
+// C 方案：Android 經典推出末端颤弧＋按住末端生理微抖。
+// 颤弧表現為推出期側向速度多次反號（純弧彎單峰只反號一次）；按住微抖表現為 quiet 仍真
+// 但座標有小幅度移動；落點與抬手保持乾淨；非 Android 語義不變（仍走段式微動、不進 quiet）。
+static void test_hold_drift(void)
+{
+    setup(JOY_CLASSIC, 0);
+    k.keys[0] = p.joy_up;
+    enum { N = 1500 };
+    static float xs[N], ys[N];
+    for (int i = 0; i < N; i++) { tick(1); xs[i] = m.touch[0].x * p.screen_w; ys[i] = m.touch[0].y * p.screen_h; }
+    assert(m.joy_quiet);                                   // 仍在穩態節流，微抖走 quiet 分支
+    float cx = xs[0], cy = ys[0], tx = 0, ty = 0;          // 起點→按住均值 的直線當基準
+    for (int i = 900; i < N; i++) { tx += xs[i]; ty += ys[i]; }
+    tx /= N - 900; ty /= N - 900;
+    float lx = tx - cx, ly = ty - cy, ll = hypotf(lx, ly);
+    assert(ll > 10);
+    int flips = 0, prev_sign = 0; float prev_lat = 0;
+    for (int i = 1; i < 300; i++) {                        // 推出期：側向速度反號次數
+        float lat = ((xs[i] - cx) * ly - (ys[i] - cy) * lx) / ll;
+        float v = lat - prev_lat; prev_lat = lat;
+        int s = v > .004f ? 1 : v < -.004f ? -1 : 0;
+        if (s && prev_sign && s != prev_sign) flips++;
+        if (s) prev_sign = s;
+    }
+    assert(flips >= 2);                                    // 有颤弧；純弧彎只會反號一次
+    float mnx = 1e9f, mxx = -1e9f, mny = 1e9f, mxy = -1e9f;
+    for (int i = 900; i < N; i++) { mnx = fminf(mnx, xs[i]); mxx = fmaxf(mxx, xs[i]); mny = fminf(mny, ys[i]); mxy = fmaxf(mxy, ys[i]); }
+    float span = fmaxf(mxx - mnx, mxy - mny);
+    assert(span > .3f && span < 2.6f);                     // 按住末端：有微抖但幅度受限
+    assert(mxy < cy - 20);                                 // 仍推在頂端，沒有漂回中心
+    k.keys[0] = 0;
+    steps(400);
+    assert(!m.touch[0].down && !m.joy_quiet);              // 抬手乾淨
+    setup(JOY_CLASSIC, 0);
+    m.android_touch = false;
+    k.keys[0] = p.joy_up;
+    steps(1200);
+    assert(!m.joy_quiet);                                  // 非 Android 不進 quiet，語義不變
+}
+
 int main(void)
 {
     test_busy();
@@ -510,6 +561,7 @@ int main(void)
     test_modes();
     test_style_changes();
     test_stall();
+    test_hold_drift();
     stress();
     return 0;
 }

@@ -13,6 +13,8 @@
 #define JOY_CENTER_MS  20       // 回到中心後停多久再抬起（略多於 60fps 一幀），避免遊戲鎖定自動奔跑
 #define JOY_WANDER_PX  10.f     // 推到底後的微動範圍半徑（設定畫面像素），0 = 關閉
 #define JOY_WANDER_R   .07f     // 微動範圍不超過輪盤半徑的這個比例
+#define JOY_DRIFT_PX   1.6f     // Android 按住末端微抖幅度上限（像素）：遠小於 JOY_WANDER_PX，只夠像手、不改方向
+#define JOY_DRIFT_MS   50       // Android 按住末端微抖步間隔：上報率保持在穩態保活附近，不像拟真檔那樣洪泛
 #define JOY_WANDER_MIN_MS 90    // 每段微動的時間範圍（越慢越像手在撐著，太快會變成抖動）
 #define JOY_WANDER_MAX_MS 220
 #define JOY_REACH_R    .03f     // 每次按下少推這麼多（0..3% 的半徑），不會每次都頂在同一個半徑上
@@ -151,6 +153,7 @@ void mapper_release(mapper_t *m)
     m->joy_turn_dir = 0;
     m->joy_turn_gap = 0;
     m->joy_last_ms = m->joy_turn_ms = m->joy_idle_ms = m->joy_dir_ms = 0;
+    m->joy_drift_ms = 0;
     m->joy_vx = m->joy_vy = m->joy_bias_a = m->joy_arch_k = m->joy_raw_prev = 0;
     m->joy_ell_rot = m->joy_ell_aspect = 0;
     m->joy_turn_rate = m->joy_turn_lead = 0;
@@ -386,6 +389,29 @@ static void joy_wander_next(mapper_t *m, float tx, float ty, float radius, uint3
     uint32_t ms = hand_ready(m) ? m->hand->drift_ms : 0;
     if (ms > JOY_WANDER_MAX_MS) ms = JOY_WANDER_MAX_MS;   // 錄到的漂移太慢時縮到內建的上限，按住才有在動的感覺
     joy_segment(m, gx, gy, 0, ms ? random_ms(m, ms * 7 / 10, ms * 13 / 10) : random_ms(m, JOY_WANDER_MIN_MS, JOY_WANDER_MAX_MS), now);
+}
+
+// Android 經典按住末端：穩態節流仍然停住曲線計算，但指尖不完全定死——每 JOY_DRIFT_MS 走一步
+// 生理微抖（低頻漂移＋細顫）。幅度跟錄製手势的漂移走：錄得太穩（drift_r≈0）用下限兜底，
+// 上限 JOY_DRIFT_PX 保證不改方向判定。只改座標不開新段，上報率留在穩態保活附近，不洪泛。
+static void joy_drift_step(mapper_t *m, const profile_t *p)
+{
+    float r = frac(p->joy_r) * p->screen_h;
+    if (!(r > 0)) return;
+    float cap = fminf(JOY_DRIFT_PX / r, JOY_WANDER_R);
+    float rad = hand_ready(m) ? clampf(m->hand->drift_r * .6f, .6f / r, cap) : fminf(1.f / r, cap);
+    float tx = m->joy_hx, ty = m->joy_hy, len = hypotf(tx, ty);
+    if (!(len > rad)) return;                              // 停在中心附近沒有方向可算，原地不動
+    float in = 1 - rad / len, x, y, gx, gy;
+    do {                                                  // 太近的點不要，避免看起來又停住
+        disc_sample(m, &x, &y);
+        gx = tx * in + x * rad;
+        gy = ty * in + y * rad;
+    } while (hypotf(gx - m->joy_px, gy - m->joy_py) < rad * .6f);
+    m->joy_px += (gx - m->joy_px) * .5f;                  // 半步逼近：細顫而不是跳點
+    m->joy_py += (gy - m->joy_py) * .5f;
+    m->touch[0].x = clampf(m->joy_cx + m->joy_dx + m->joy_px * r / p->screen_w, 0, 1);
+    m->touch[0].y = clampf(m->joy_cy + m->joy_dy + m->joy_py * r / p->screen_h, 0, 1);
 }
 
 static float random_bow(mapper_t *m)
@@ -1151,7 +1177,8 @@ static void step_joystick_classic(mapper_t *m, const profile_t *p, joy_input_t k
     }
     if (now - m->joy_seg_ms >= m->joy_seg_len) {
         m->joy_px = m->joy_gx; m->joy_py = m->joy_gy;
-        // 按住不放：在目標附近持續緩動，讓遊戲一直收到移動事件；Android 靠穩態節流停住指尖，不微動
+        // 按住不放：在目標附近持續緩動，讓遊戲一直收到移動事件；Android 走 quiet 分支的
+        // joy_drift_step 生理微抖（50ms 一步），不在這裡開新段，避免洪泛上報
         float wander = r > 0 ? fminf(JOY_WANDER_PX / r, JOY_WANDER_R) : 0;
         if (hand_ready(m)) {
             // 用錄到的漂移，但至少保留內建的一半：錄得太穩（0～2 px）時按住不會變成完全定住
@@ -1176,6 +1203,19 @@ static void step_joystick_classic(mapper_t *m, const profile_t *p, joy_input_t k
         float over = fmaxf(1, hypotf(x, y) / limit);
         m->joy_px = x / over;
         m->joy_py = y / over;
+        // 末端颤弧（C 方案第一層）：推出最後三分之一加一段衰減的側向微顫，包絡在起點與落點
+        // 都歸零——落點精確不變、不留殘差；約 12Hz 生理顫頻。僅 Android；有錄製時幅度減半
+        // （錄製本身已帶顫），PC/網頁與回放語義不變。
+        if (m->android_touch && u > .68f && u < 1.f) {
+            float dlen = hypotf(ex, ey);
+            if (dlen > 1e-4f) {
+                float env = sinf((u - .68f) / .32f * 3.14159265f);
+                float amp = (hand_ready(m) ? .45f : .9f) / r;
+                float w = amp * env * sinf(m->joy_seg_ms * .013f + u * 15.f);
+                m->joy_px += -ey / dlen * w;
+                m->joy_py += ex / dlen * w;
+            }
+        }
     }
     t->down = true;
     t->x = clampf(m->joy_cx + m->joy_dx + m->joy_px * r / p->screen_w, 0, 1);
@@ -1187,6 +1227,7 @@ static void joy_lift(mapper_t *m)
     m->touch[0].down = false;
     m->joy_phase = JOY_TRACK;
     m->joy_sprint = m->joy_launching = m->joy_sp_active = m->joy_has_raw = m->joy_quiet = false;
+    m->joy_drift_ms = 0;
     m->joy_px = m->joy_py = m->joy_vx = m->joy_vy = 0;
     m->joy_hx = m->joy_hy = m->joy_ahx = m->joy_ahy = 0;
 }
@@ -1284,7 +1325,16 @@ static void step_joystick(mapper_t *m, const profile_t *p, joy_input_t key, int3
         m->joy_cmd = cmd;
     }
     if (wander) m->joy_quiet = false;
-    if (m->android_touch && m->joy_quiet) return;
+    if (m->android_touch && m->joy_quiet) {
+        // 按住末端（C 方案第二層）：穩態節流照舊停住曲線，但每 JOY_DRIFT_MS 補一步生理微抖，
+        // 末端不再是一條尺畫的直線；改向或抬手會清 quiet，微抖隨即讓位給正常曲線。
+        if (!idle && prev.down && m->joy_style == JOY_CLASSIC && m->joy_phase == JOY_TRACK
+            && now - m->joy_drift_ms >= JOY_DRIFT_MS) {
+            m->joy_drift_ms = now;
+            joy_drift_step(m, p);
+        }
+        return;
+    }
 
     if (idle) {
         joy_rest(m, p, tune, key.held, extra > 0, now, dt);

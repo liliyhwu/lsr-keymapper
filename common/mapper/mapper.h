@@ -115,6 +115,7 @@ typedef struct {
     bool android_touch;                   // Android 觸控螢幕輸出限速、邊距和穩態節流
     bool joy_wait;                        // 首次按下尚未送出或 USB 持續忙，暫停累積輸出位移
     bool joy_quiet, joy_launching;
+    uint32_t joy_drift_ms;      // Android 经典按住末端：上一次生理微抖步的时间戳（50ms 一步，不洪泛上报）
     uint8_t joy_cmd;                      // 方向和奔跑狀態，變動時結束穩態
     joy_phase_t joy_phase;
     bool joy_sp_active;                    // 目前正處於奔跑斜向角度連續游走期
