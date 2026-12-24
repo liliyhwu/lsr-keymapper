@@ -177,6 +177,12 @@ APP 读取的固定地址：`https://github.com/liliyhwu/lsr-keymapper/releases/
 
 两层都只作用于 Android 经典档；PC/网页与录制回放语义不变。回归：`test_android_touch` 新增 `test_hold_drift`（颤弧侧向反号次数、微抖幅度区间、抬手干净、非 Android 不进 quiet）；`test_modes` 的稳态断言由「严格静止」改为经典档「锚点 3px 内」、其余风格仍严格静止——这是预期行为变更，不是放宽。
 
+## 2.0.12（固件 2026122501 / versionCode 44）
+
+- **微抖幅度调到看得见**：2.0.11 的按住微抖环半径只有 1px（封顶 1.6px）、单步 0.3–0.8px，落到手机整数像素上经常同一格，肉眼看不出。现默认环半径 2px、封顶 3px、下限 1.2px，单步约 1px 跨过整数像素；颤弧峰值 0.9→1.8px（有录制 0.45→0.9px）。3px 对 r≈150px 的方向偏角≈1.1°，远小于八向扇区半宽 22.5°，不影响方向判定。
+- **修斜跑按住定住冲突**：`sprint_jitter>0` 斜跑按住时 `wander` 每帧清 `joy_quiet`，进不了 quiet 微抖分支，而经典稳态的段式微动又被 `!android_touch` 门控——Android 斜跑稳态原先完全定住。现稳态分支对 Android 补同一套 50ms 微抖。
+- 回归：`test_hold_drift` 幅度区间断言更新（摆幅 1–6.5px、锚点 4.5px 内），新增 W+A+Shift 斜跑按住微抖与三键抬手断言。
+
 ## 自己重新编译
 
 ```sh

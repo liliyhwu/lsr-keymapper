@@ -13,7 +13,7 @@
 #define JOY_CENTER_MS  20       // 回到中心後停多久再抬起（略多於 60fps 一幀），避免遊戲鎖定自動奔跑
 #define JOY_WANDER_PX  10.f     // 推到底後的微動範圍半徑（設定畫面像素），0 = 關閉
 #define JOY_WANDER_R   .07f     // 微動範圍不超過輪盤半徑的這個比例
-#define JOY_DRIFT_PX   1.6f     // Android 按住末端微抖幅度上限（像素）：遠小於 JOY_WANDER_PX，只夠像手、不改方向
+#define JOY_DRIFT_PX   3.f      // Android 按住末端微抖幅度上限（像素）：單步要跨過手機整數像素才看得見；3px 對 r≈150px 的方向偏角≈1.1°，遠小於八向扇區半寬
 #define JOY_DRIFT_MS   50       // Android 按住末端微抖步間隔：上報率保持在穩態保活附近，不像拟真檔那樣洪泛
 #define JOY_WANDER_MIN_MS 90    // 每段微動的時間範圍（越慢越像手在撐著，太快會變成抖動）
 #define JOY_WANDER_MAX_MS 220
@@ -399,7 +399,7 @@ static void joy_drift_step(mapper_t *m, const profile_t *p)
     float r = frac(p->joy_r) * p->screen_h;
     if (!(r > 0)) return;
     float cap = fminf(JOY_DRIFT_PX / r, JOY_WANDER_R);
-    float rad = hand_ready(m) ? clampf(m->hand->drift_r * .6f, .6f / r, cap) : fminf(1.f / r, cap);
+    float rad = hand_ready(m) ? clampf(m->hand->drift_r * .6f, 1.2f / r, cap) : fminf(2.f / r, cap);
     float tx = m->joy_hx, ty = m->joy_hy, len = hypotf(tx, ty);
     if (!(len > rad)) return;                              // 停在中心附近沒有方向可算，原地不動
     float in = 1 - rad / len, x, y, gx, gy;
@@ -408,8 +408,8 @@ static void joy_drift_step(mapper_t *m, const profile_t *p)
         gx = tx * in + x * rad;
         gy = ty * in + y * rad;
     } while (hypotf(gx - m->joy_px, gy - m->joy_py) < rad * .6f);
-    m->joy_px += (gx - m->joy_px) * .5f;                  // 半步逼近：細顫而不是跳點
-    m->joy_py += (gy - m->joy_py) * .5f;
+    m->joy_px += (gx - m->joy_px) * .6f;                  // 六成逼近：單步約 1px，跨過手機整數像素才看得見
+    m->joy_py += (gy - m->joy_py) * .6f;
     m->touch[0].x = clampf(m->joy_cx + m->joy_dx + m->joy_px * r / p->screen_w, 0, 1);
     m->touch[0].y = clampf(m->joy_cy + m->joy_dy + m->joy_py * r / p->screen_h, 0, 1);
 }
@@ -1185,6 +1185,12 @@ static void step_joystick_classic(mapper_t *m, const profile_t *p, joy_input_t k
             wander = fminf(fmaxf(m->hand->drift_r, wander * .5f), JOY_WANDER_R);
         }
         if (wander > 0 && !m->android_touch) joy_wander_next(m, m->joy_hx, m->joy_hy, wander, now);
+        else if (wander > 0 && m->android_touch && now - m->joy_drift_ms >= JOY_DRIFT_MS) {
+            // 斜跑按住：wander 每幀清 quiet，進不了 quiet 的微抖分支；這裡用同一套 50ms 微抖兜住，
+            // 否則 Android 斜跑穩態會完全定住（2.0.12 修的衝突）
+            m->joy_drift_ms = now;
+            joy_drift_step(m, p);
+        }
     } else {
         float u = (now - m->joy_seg_ms) / (float)m->joy_seg_len, k = u * u * (3 - 2 * u);
         float ex = m->joy_gx - m->joy_fx, ey = m->joy_gy - m->joy_fy, side = 4 * k * (1 - k) * m->joy_bow;
@@ -1210,7 +1216,7 @@ static void step_joystick_classic(mapper_t *m, const profile_t *p, joy_input_t k
             float dlen = hypotf(ex, ey);
             if (dlen > 1e-4f) {
                 float env = sinf((u - .68f) / .32f * 3.14159265f);
-                float amp = (hand_ready(m) ? .45f : .9f) / r;
+                float amp = (hand_ready(m) ? .9f : 1.8f) / r;
                 float w = amp * env * sinf(m->joy_seg_ms * .013f + u * 15.f);
                 m->joy_px += -ey / dlen * w;
                 m->joy_py += ex / dlen * w;
