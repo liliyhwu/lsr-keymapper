@@ -1573,7 +1573,7 @@ public class MainActivity extends Activity implements UsbLink.Listener {
         String web = quark ? "用夸克网盘下载" : "用浏览器下载";
         if (!web.contentEquals(updateWeb.getText())) updateWeb.setText(web);
         String hint = update.state == Update.FAILED ? update.error + (quark ? "。\n也可以用夸克网盘下载，里面永远是最新版" : "")
-                : ready ? "系统询问时，请允许「LSR」安装应用程式。键位和设定都会保留。" : "从 chenhaoyue.top 下载。键位和设定都会保留。";
+                : ready ? "系统询问时，请允许「LSR」安装应用程式。键位和设定都会保留。" : "键位和设定都会保留。";
         if (!hint.contentEquals(updateHint.getText())) updateHint.setText(hint);
         updateHint.setTextColor(update.state == Update.FAILED ? ui.danger : veilSub());
         updateLater.setVisibility(update.forced() ? View.GONE : View.VISIBLE);
